@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Generate Dataset</title>
+  <link 
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" 
+    rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+  <style>
+    .capture-container {
+      max-width: 600px;
+      margin: 80px auto;
+      text-align: center;
+    }
+    .video-wrapper {
+      position: relative;
+      display: inline-block;
+    }
+    video {
+      width: 100%;
+      max-width: 500px;
+      border: 2px solid #ccc;
+      border-radius: 8px;
+    }
+    /* Badge overlay for count */
+    .count-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(0,0,0,0.6);
+      color: #fff;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    #startBtn, #stopBtn {
+      font-size: 1.25rem;
+      padding: 0.75rem 1.5rem;
+      border-radius: 0.5rem;
+      margin: 0.5rem;
+      width: 180px;
+    }
+    #statusText {
+      margin-top: 1rem;
+      font-weight: 500;
+    }
+    /* Trainee selector */
+    #traineeSelect {
+      max-width: 300px;
+      margin: 0 auto 1rem;
+      text-align: left;
+    }
+  </style>
+</head>
+<body class="{{ 'dark-mode' if request.cookies.get('theme')=='dark' else 'light-mode' }}">
+  <!-- Top Navigation -->
+  <nav class="top-nav">
+    <div class="nav-left">
+      <a href="{{ url_for('index') }}" class="nav-logo">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Logo">
+        <span>Facial Recognition</span>
+      </a>
+    </div>
+    <div class="nav-center">Generate Dataset</div>
+    <div class="nav-right settings-menu">
+      <a href="{{ url_for('index') }}" class="btn btn-link" style="color:#ecf0f1;">
+        <i class="fas fa-arrow-left"></i> Back to Dashboard
+      </a>
+    </div>
+  </nav>
+
+  <div class="capture-container">
+    <h2>Generate Dataset</h2>
+    <p class="lead">Select a Trainee, allow access to your webcam, then click “Start Capture” to collect images.</p>
+
+    <!-- Trainee dropdown -->
+    <div class="mb-3">
+      <label for="traineeSelect" class="form-label">Select Trainee:</label>
+      <select id="traineeSelect" class="form-select">
+        <option value="" selected disabled>-- Choose Trainee --</option>
+        {% for tr in trainees %}
+        <option value="{{ tr.id }}">{{ tr.display_name }} (ID: {{ tr.id }})</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="video-wrapper">
+      <video id="video" autoplay muted></video>
+      <div id="countBadge" class="count-badge" style="display:none;">0/15</div>
+    </div>
+    <div class="mt-3">
+      <button id="startBtn" class="btn btn-success" disabled>
+        <i class="fas fa-play"></i> Start Capture
+      </button>
+      <button id="stopBtn" class="btn btn-danger" disabled>
+        <i class="fas fa-stop"></i> Stop
+      </button>
+    </div>
+    <div id="statusText"></div>
+  </div>
+
+  <!-- Settings & Theme JS (toggle theme) -->
+  <script>
+    // Theme persistence via localStorage + cookie for reload
+    const bodyEl = document.body;
+    const themeToggleBtn = document.getElementById('themeToggle');
+    // Initialize theme
+    let savedMode = localStorage.getItem('theme') || 'light';
+    bodyEl.classList.add(savedMode + '-mode');
+    updateToggleIcon();
+    function updateToggleIcon() {
+      const isDark = bodyEl.classList.contains('dark-mode');
+      themeToggleBtn.innerHTML = isDark
+        ? '<i class="fas fa-sun"></i>'
+        : '<i class="fas fa-moon"></i>';
+      document.cookie = `theme=${isDark?'dark':'light'}; path=/`;
+    }
+    themeToggleBtn.onclick = () => {
+      bodyEl.classList.toggle('dark-mode');
+      bodyEl.classList.toggle('light-mode');
+      const newMode = bodyEl.classList.contains('dark-mode') ? 'dark' : 'light';
+      localStorage.setItem('theme', newMode);
+      updateToggleIcon();
+    };
+  </script>
+
+  <script>
+    const video = document.getElementById('video');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const statusText = document.getElementById('statusText');
+    const countBadge = document.getElementById('countBadge');
+    const traineeSelect = document.getElementById('traineeSelect');
+
+    let stream = null;
+    let capturing = false;
+    let captureCount = 0;
+    const maxSamples = 15;    // capture only 15 images
+    const intervalMs = 500;   // capture every 500ms (~2 fps); adjust as needed
+
+    // Enable startBtn only when a trainee is selected
+    traineeSelect.addEventListener('change', () => {
+      if (traineeSelect.value) {
+        startBtn.disabled = false;
+      } else {
+        startBtn.disabled = true;
+      }
+    });
+
+    // Initialize camera
+    async function initCamera() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        video.srcObject = stream;
+      } catch (err) {
+        alert('Could not access webcam: ' + err);
+      }
+    }
+    initCamera();
+
+    // Send a frame to server for processing
+    async function sendFrame() {
+      if (!capturing) return;
+      if (captureCount >= maxSamples) {
+        stopCapture();
+        return;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg');
+      try {
+        const resp = await fetch('{{ url_for("capture_data") }}', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ image: dataUrl })
+        });
+        const result = await resp.json();
+        if (result.success) {
+          captureCount = result.count;
+          countBadge.style.display = 'block';
+          countBadge.textContent = `${captureCount}/${maxSamples}`;
+          statusText.textContent = `Captured ${captureCount}/${maxSamples}`;
+          if (captureCount >= maxSamples) {
+            stopCapture();
+            statusText.textContent = `Capture complete (${captureCount}/${maxSamples})`;
+          }
+        } else {
+          // optionally show subtle message on no face detected
+          // statusText.textContent = `No face detected (${captureCount}/${maxSamples})`;
+        }
+      } catch (err) {
+        console.error('Error sending frame:', err);
+      }
+      setTimeout(sendFrame, intervalMs);
+    }
+
+    function startCapture() {
+      if (!stream) {
+        alert('Webcam not initialized.');
+        return;
+      }
+      const tid = traineeSelect.value;
+      if (!tid) {
+        alert('Please select a Trainee first.');
+        return;
+      }
+      capturing = true;
+      captureCount = 0;
+      statusText.textContent = `Starting capture...`;
+      countBadge.style.display = 'block';
+      countBadge.textContent = `0/${maxSamples}`;
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      // Inform server to reset count and set trainee
+      fetch('{{ url_for("capture_start") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ trainee_id: tid })
+      })
+      .then(async resp => {
+        if (!resp.ok) {
+          const text = await resp.text();
+          console.error('Error initiating capture:', resp.status, text);
+          statusText.textContent = 'Error starting capture.';
+          capturing = false;
+          startBtn.disabled = false;
+          stopBtn.disabled = true;
+          return;
+        }
+        sendFrame();
+      })
+      .catch(err => {
+        console.error('Error starting capture:', err);
+        statusText.textContent = 'Error starting capture.';
+        capturing = false;
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+      });
+    }
+
+    function stopCapture() {
+      capturing = false;
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+    }
+
+    startBtn.addEventListener('click', startCapture);
+    stopBtn.addEventListener('click', () => {
+      stopCapture();
+      statusText.textContent = `Capture stopped at ${captureCount}/${maxSamples}`;
+    });
+  </script>
+</body>
+</html>

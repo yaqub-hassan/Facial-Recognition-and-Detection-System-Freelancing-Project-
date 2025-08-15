@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Train Dataset</title>
+  <!-- Bootstrap CSS -->
+  <link 
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" 
+    rel="stylesheet"/>
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <style>
+    .main-content {
+      padding-top: calc(var(--nav-height,60px) + 40px);
+      text-align: center;
+    }
+    .btn-large {
+      font-size: 1.25rem;
+      padding: 0.75rem 1.5rem;
+      border-radius: 0.5rem;
+      min-width: 200px;
+    }
+    .lead-text {
+      font-size: 1.1rem;
+      margin-bottom: 1.5rem;
+    }
+  </style>
+</head>
+<body class="{{ 'dark-mode' if request.cookies.get('theme')=='dark' else 'light-mode' }}">
+  <!-- Top Navigation (matching other pages, includes theme toggle) -->
+  <nav class="top-nav">
+    <div class="nav-left">
+      <a href="{{ url_for('index') }}" class="nav-logo">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Logo">
+        <span>Facial Recognition</span>
+      </a>
+    </div>
+    <div class="nav-center">Train Dataset</div>
+    <div class="nav-right settings-menu">
+      <button id="settingsBtn" class="settings-btn" aria-label="Settings">
+        <i class="fas fa-user"></i>
+      </button>
+      <div id="settingsDropdown" class="settings-dropdown">
+        <a href="{{ url_for('manage_users') }}">
+          <i class="fas fa-users-cog"></i> Manage Users
+        </a>
+        <a href="{{ url_for('change_password') }}">
+          <i class="fas fa-key"></i> Change Password
+        </a>
+        <button id="themeToggle">
+          <i class="fas fa-moon"></i> Toggle Theme
+        </button>
+        <div class="divider"></div>
+        <a href="{{ url_for('logout') }}">
+          <i class="fas fa-sign-out-alt"></i> Logout
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container main-content">
+    <h2 class="mt-4">Train Dataset</h2>
+    <p class="lead-text">
+      Training will read face images from <code>data/</code> and create/update <code>classifier.xml</code>.
+    </p>
+    <form method="post">
+      <button type="submit" class="btn btn-primary btn-large mb-3">
+        <i class="fas fa-cogs"></i> Start Training
+      </button>
+      <br>
+      <a href="{{ url_for('index') }}" class="btn btn-secondary btn-large">
+        <i class="fas fa-arrow-left"></i> Cancel
+      </a>
+    </form>
+  </div>
+
+  <!-- Modal for result -->
+  <div class="modal fade" id="resultModal" tabindex="-1" aria-labelledby="resultModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="resultModalLabel">Training Result</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for cat, msg in messages %}
+              <div class="alert alert-{{ cat }} mb-0" role="alert">
+                {{ msg }}
+              </div>
+            {% endfor %}
+          {% endwith %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">OK</button>
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for cat, msg in messages %}
+              {% if cat=='success' %}
+                <form method="post" class="d-inline">
+                  <button type="submit" class="btn btn-primary">Retrain</button>
+                </form>
+              {% endif %}
+            {% endfor %}
+          {% endwith %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS bundle (includes Popper) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+  <script>
+    // Settings dropdown toggle
+    document.addEventListener('DOMContentLoaded', function() {
+      const btn = document.getElementById('settingsBtn'),
+            dd  = document.getElementById('settingsDropdown');
+      if (btn && dd) {
+        btn.onclick = e => { dd.classList.toggle('show'); }
+        document.addEventListener('click', e => {
+          if (!btn.contains(e.target) && !dd.contains(e.target)) {
+            dd.classList.remove('show');
+          }
+        });
+      }
+
+      // Theme persistence via localStorage + cookie
+      const bodyEl = document.body;
+      const themeToggleBtn = document.getElementById('themeToggle');
+      if (themeToggleBtn) {
+        let savedMode = localStorage.getItem('theme') || 'light';
+        bodyEl.classList.add(savedMode + '-mode');
+        updateToggleIcon();
+        themeToggleBtn.onclick = () => {
+          bodyEl.classList.toggle('dark-mode');
+          bodyEl.classList.toggle('light-mode');
+          const newMode = bodyEl.classList.contains('dark-mode') ? 'dark' : 'light';
+          localStorage.setItem('theme', newMode);
+          updateToggleIcon();
+        };
+      }
+      function updateToggleIcon() {
+        const themeToggleBtnLocal = document.getElementById('themeToggle');
+        if (!themeToggleBtnLocal) return;
+        const isDark = bodyEl.classList.contains('dark-mode');
+        themeToggleBtnLocal.innerHTML = isDark
+          ? '<i class="fas fa-sun"></i> Light Mode'
+          : '<i class="fas fa-moon"></i> Dark Mode';
+        document.cookie = `theme=${isDark?'dark':'light'}; path=/`;
+      }
+
+      // Show result modal if there are flash messages
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          var resultModal = new bootstrap.Modal(document.getElementById('resultModal'));
+          resultModal.show();
+        {% endif %}
+      {% endwith %}
+    });
+  </script>
+</body>
+</html>

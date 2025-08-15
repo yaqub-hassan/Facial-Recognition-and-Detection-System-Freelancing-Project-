@@ -1,0 +1,74 @@
+/* static/auth.css */
+
+/* import Roboto */
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap');
+
+body.auth-bg {
+  background: 
+    linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)),
+    url("../images/auth-bg.jpg") no-repeat center center fixed;
+  background-size: cover;
+  height: 100vh;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Roboto', sans-serif;
+}
+
+.auth-card {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
+  padding: 2.5rem;
+  border-radius: 1rem;
+  max-width: 420px;
+  width: 100%;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.auth-card h2 {
+  color: #2C3E50;      /* dark-blue heading */
+  font-weight: 700;
+  margin-bottom: 1.75rem;
+}
+
+.auth-card .form-label {
+  font-weight: 500;
+  color: #34495E;      /* mid-gray text */
+}
+
+.auth-card input.form-control {
+  border-radius: 0.5rem;
+  padding: 0.6rem;
+}
+
+.auth-card .btn {
+  font-weight: 600;
+  padding: 0.75rem;
+  border-radius: 2rem;
+  transition: background 0.3s;
+}
+
+.auth-card .btn-primary {
+  background-color: #2980B9;  /* professional blue */
+  border: none;
+}
+.auth-card .btn-primary:hover {
+  background-color: #1F618D;
+}
+
+.auth-card a {
+  color: #18BC9C;     /* teal accent */
+  text-decoration: none;
+  font-weight: 500;
+}
+.auth-card a:hover {
+  color: #138D75;
+  text-decoration: underline;
+}
+
+.alert {
+  margin-bottom: 1rem;
+  border-radius: 0.5rem;
+}

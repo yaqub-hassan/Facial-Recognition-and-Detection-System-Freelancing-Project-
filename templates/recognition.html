@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Live Face Recognition</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+  <style>
+    body { text-align:center; padding-top:80px; font-family:Roboto, sans-serif; }
+    img { max-width:100%; height:auto; border:1px solid #ccc; border-radius:8px; }
+    .lead-text { margin-bottom:1rem; }
+  </style>
+</head>
+<body class="{{ 'dark-mode' if request.cookies.get('theme')=='dark' else 'light-mode' }}">
+  <nav class="top-nav">
+    <div class="nav-left">
+      <a href="{{ url_for('index') }}" class="nav-logo">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Logo">
+        <span>Facial Recognition</span>
+      </a>
+    </div>
+    <div class="nav-center">Live Recognition</div>
+    <div class="nav-right settings-menu">
+      <a href="{{ url_for('index') }}" class="btn btn-link" style="color:#ecf0f1;">
+        <i class="fas fa-arrow-left"></i> Back to Dashboard
+      </a>
+    </div>
+  </nav>
+
+  <div class="container main-content">
+    <h2>Live Face Recognition</h2>
+    <p class="lead-text">The webcam feed appears below. Faces will be labeled if recognized.</p>
+    <img src="{{ url_for('recognition_feed') }}" alt="Live Recognition Feed">
+  </div>
+
+  <script>
+    // Theme persistence via localStorage + cookie
+    const bodyEl = document.body;
+    const themeToggleBtn = document.getElementById('themeToggle');
+    let savedMode = localStorage.getItem('theme') || 'light';
+    bodyEl.classList.add(savedMode + '-mode');
+    updateToggleIcon();
+    function updateToggleIcon() {
+      const isDark = bodyEl.classList.contains('dark-mode');
+      themeToggleBtn.innerHTML = isDark
+        ? '<i class="fas fa-sun"></i>'
+        : '<i class="fas fa-moon"></i>';
+      document.cookie = `theme=${isDark?'dark':'light'}; path=/`;
+    }
+    themeToggleBtn.onclick = () => {
+      bodyEl.classList.toggle('dark-mode');
+      bodyEl.classList.toggle('light-mode');
+      const newMode = bodyEl.classList.contains('dark-mode') ? 'dark' : 'light';
+      localStorage.setItem('theme', newMode);
+      updateToggleIcon();
+    };
+  </script>
+</body>
+</html>
